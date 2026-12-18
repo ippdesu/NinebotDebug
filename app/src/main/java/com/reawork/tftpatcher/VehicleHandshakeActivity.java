@@ -2,6 +2,7 @@ package com.reawork.tftpatcher;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Dialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
@@ -265,6 +266,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
     private boolean pageAnimating;
     private Button disStockButton;
     private Button disSpeedButton;
+    private Dialog f90mConfigDialog;
     private Button disMz3ToggleButton;
     private Button disNzMixBoostButton;
     private Button tftMz3EggButton;
@@ -922,7 +924,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                     : isNzMixProfile()
                     ? "DIS · NZMIX\n第三方显示固件 · V1.3.14"
                     : isF90mProfile()
-                    ? "DIS · F90M / 老款 FZMix\n解速固件 · v2.5.11"
+                    ? "DIS · F90M / 老款 FZMix v2.5.11\n定制参数刷写 · V5.4 / 仅解速"
                     : isVzMixProfile()
                     ? "DIS · VZ MIX v3.2.7\n解速固件\n第三方用户上传"
                     : isMz1Profile()
@@ -1906,6 +1908,8 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                 return "NZMIX DIS " + NZMIX_DIS_BOOST_LABEL + "（第三方用户上传）";
             case F90M_DIS_STOCK_SHA256:
                 return "F90M DIS V2.5.11 原厂";
+            case F90mV5Patcher.V54_ENCRYPTED_SHA256:
+                return "F90M DIS v2.5.11 V5.4 定制基线";
             case VZMIX_DIS_STOCK_SHA256:
                 return "VZ MIX DIS v3.2.7 原厂（第三方用户上传）";
             case VZMIX_DIS_SPEED_SHA256:
@@ -2064,6 +2068,21 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             status("已有固件操作正在执行。");
             return;
         }
+        if (isF90mProfile()) {
+            VehicleBleClient.Identity vehicle = currentIdentity;
+            if (vehicle == null) {
+                status("请先读取车辆身份。");
+                return;
+            }
+            closeF90mConfigDialog();
+            F90mV5ConfigDialog dialog = new F90mV5ConfigDialog(this, options -> {
+                if (!canConfigureF90m(vehicle)) return;
+                prepareAndConfirmF90mV5Ota(vehicle, options);
+            });
+            trackF90mDialog(dialog);
+            dialog.show();
+            return;
+        }
         boolean candidate = isMzMax2025Profile();
         boolean nzmix = isNzMixProfile();
         boolean f90m = isF90mProfile();
@@ -2125,6 +2144,71 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
                 )
                 .setNegativeButton("取消", null)
                 .show();
+    }
+
+    private boolean canConfigureF90m(VehicleBleClient.Identity vehicle) {
+        return vehicle != null && currentIdentity == vehicle && client.isAuthenticated()
+                && !otaInProgress && !lightCommandInProgress && isF90mProfile();
+    }
+
+    private void trackF90mDialog(Dialog dialog) {
+        closeF90mConfigDialog();
+        f90mConfigDialog = dialog;
+        dialog.setOnDismissListener(ignored -> {
+            if (f90mConfigDialog == dialog) f90mConfigDialog = null;
+        });
+    }
+
+    private void closeF90mConfigDialog() {
+        if (f90mConfigDialog != null) {
+            f90mConfigDialog.dismiss();
+            f90mConfigDialog = null;
+        }
+    }
+
+    private void prepareAndConfirmF90mV5Ota(
+            VehicleBleClient.Identity vehicle,
+            F90mV5Patcher.Options options
+    ) {
+        status("正在生成 F90M 固件 · " + options.shortLabel() + "…");
+        new Thread(() -> {
+            try {
+                byte[] base = readAsset(options.assetName());
+                F90mV5Patcher.Result result = F90mV5Patcher.build(base, options);
+                String crcHex = String.format(Locale.US, "0x%08X", result.iapCrc);
+                String shaPrefix = result.encryptedSha256.substring(0, 16);
+                runOnUiThread(() -> {
+                    if (!canConfigureF90m(vehicle)) return;
+                    status("固件校验通过 · IAP CRC " + crcHex);
+                    AppDialog confirm = new AppDialog.Builder(this)
+                            .setTitle("二次确认 · " + options.shortLabel())
+                            .setMessage("即将向 F90M DIS 仪表写入定制固件（128 B / 811 包）：\n\n"
+                                    + options.summary() + "\n\n"
+                                    + "IAP CRC: " + crcHex + "\n"
+                                    + "OTA SHA-256: " + shaPrefix + "…\n\n"
+                                    + "写入期间保持车辆上电，不要锁车或断开蓝牙。")
+                            .setPositiveButton("确认写入", (d, w) -> {
+                                if (!canConfigureF90m(vehicle)) return;
+                                otaInProgress = true;
+                                updateConnectionUi(true);
+                                reportView.append("\n\n[F90M V5.4] " + options.shortLabel()
+                                        + " iap_crc=" + crcHex + " sha256=" + result.encryptedSha256);
+                                startDisOta(result.encrypted, options.shortLabel());
+                            })
+                            .setNegativeButton("取消", null)
+                            .create();
+                    trackF90mDialog(confirm);
+                    confirm.show();
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    if (currentIdentity == vehicle) {
+                        status("F90M 固件生成失败：" + safeMessage(error));
+                        reportView.append("\n[F90M BUILD ERROR] " + safeMessage(error));
+                    }
+                });
+            }
+        }, "f90m-v5-builder").start();
     }
 
     private void confirmDisNzMixBoostOta() {
@@ -3204,6 +3288,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
             lastDisplayCap = null;
             renderDisplayCap();
             closeDisplayCapDialog();
+            closeF90mConfigDialog();
             if (powerDiagnosticDialog != null) powerDiagnosticDialog.connectionStopped(reason);
             if (powerPeakDialog != null) powerPeakDialog.connectionStopped(reason);
             if (!wifiOtaInProgress) {
@@ -3601,6 +3686,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         closeDisplayCapDialog();
         closePowerDiagnostic();
         closePowerPeak();
+        closeF90mConfigDialog();
         super.onPause();
     }
 
@@ -3611,6 +3697,7 @@ public final class VehicleHandshakeActivity extends Activity implements VehicleB
         closeDisplayCapDialog();
         closePowerDiagnostic();
         closePowerPeak();
+        closeF90mConfigDialog();
         handler.removeCallbacksAndMessages(null);
         if (scanning && adapter != null) {
             try {

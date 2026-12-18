@@ -53,10 +53,8 @@ public final class SplashActivity extends Activity {
         contentRoot = createContentView();
         setContentView(contentRoot);
         contentRoot.post(startIntro);
-        if (!versionCheckFinished) {
-            contentRoot.postDelayed(versionCheckTimeout, VERSION_CHECK_HARD_TIMEOUT_MS);
-            VersionChecker.check(this, this::finishVersionCheck);
-        }
+        versionCheckFinished = true;
+        versionCheckResolved = true;
     }
 
     private View createContentView() {
@@ -126,19 +124,6 @@ public final class SplashActivity extends Activity {
     private void continueAfterStartupChecks() {
         if (!introFinished || !versionCheckFinished || transitionStarted || mainTransitionScheduled
                 || waitingForBrowser || isFinishing() || isDestroyed()) return;
-        if (updateInfo != null && updateInfo.startupNotice.enabled
-                && !acknowledgedNoticeIdentity.equals(updateInfo.startupNotice.identity())) {
-            showStartupNotice(updateInfo.startupNotice);
-            return;
-        }
-        if (shouldShowReleaseAnnouncement()) {
-            showReleaseAnnouncement();
-            return;
-        }
-        if (updateInfo != null && updateInfo.updateAvailable) {
-            showUpdateDialog(updateInfo);
-            return;
-        }
         mainTransitionScheduled = true;
         fadeIntoMain();
     }
