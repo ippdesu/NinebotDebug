@@ -61,7 +61,7 @@ public final class SettingsActivity extends Activity {
         LinearLayout details = AppUi.column(this);
         details.setPadding(dp(42), 0, dp(8), dp(18));
         details.setVisibility(View.GONE);
-        TextView aboutText = AppUi.text(this, "恶世科技\n" + getString(R.string.app_name) + " " + BuildConfig.VERSION_NAME, 13, AppUi.MUTED);
+        TextView aboutText = AppUi.text(this, "基于 ReaWork / EVWD1337 NinebotDebug (MIT License) 衍生定制\n" + getString(R.string.app_name) + " " + BuildConfig.VERSION_NAME + "\n本定制版非上游官方发布，亦非九号官方软件", 13, AppUi.MUTED);
         aboutText.setLineSpacing(dp(6), 1f);
         details.addView(aboutText);
         group.addView(option("info", "关于", () -> {

@@ -26,3 +26,19 @@ restore image for that profile.
 The Bluetooth and firmware container implementations are provided for
 interoperability research and maintenance of the user's own equipment. Review
 the source before redistributing it or using it with a different vehicle model.
+
+## Custom F90M Fork Notice
+
+This custom branch (`ippdesu/NinebotDebug`, branch `feat/f90m-v5-suite`) is an
+unofficial derivative work based on `EVWD1337/NinebotDebug`
+(`Copyright (c) 2026 ReaWork`), licensed under the MIT License (see `LICENSE`).
+The application package ID (`com.reawork.tftpatcher.f90m`), display name, and
+launcher icon have been changed to distinguish this custom build from the
+upstream project.
+
+In addition to the upstream `F90M_DIS_v2_5_11_speed.bin` and
+`F90M_DIS_v2_5_11_stock.bin` packages, this branch bundles
+`F90M_DIS_v2_5_11_speed_v5_4.bin` (a community-derived V5.4 firmware patch
+supporting parameterized Nitro current, ESS braking hazard lights, and
+display-cap lock combo). Flashing custom firmware is solely at the user's own
+risk.

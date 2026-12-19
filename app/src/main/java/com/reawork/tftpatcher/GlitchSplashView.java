@@ -19,9 +19,9 @@ import android.view.View;
 final class GlitchSplashView extends View {
     static final long DURATION_MS = 2100L;
 
-    private static final String[] TITLE = {"九", "号", "调", "试"};
-    private static final String SLOGAN = "连接 · 调试 · 自定义";
-    private static final String CREDIT = "恶世科技";
+    private static final String[] TITLE = {"F", "9", "0", "M"};
+    private static final String SLOGAN = "定制 · 调试 · 参数化";
+    private static final String CREDIT = "基于 NinebotDebug (MIT)";
     private static final int HALO = 0xFF1D2128;
     private static final int RGB_CYAN = 0xFF67A4B7;
     private static final float[] GLITCH_TIMES = {
@@ -95,7 +95,7 @@ final class GlitchSplashView extends View {
         credit.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
         credit.setTextAlign(Paint.Align.CENTER);
         credit.setColor(withAlpha(AppUi.MUTED, 173));
-        setContentDescription("九号调试，连接 · 调试 · 自定义，恶世科技");
+        setContentDescription("F90M 调试定制，基于 NinebotDebug MIT 开源衍生");
         setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
